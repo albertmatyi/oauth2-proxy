@@ -131,6 +131,17 @@ func (p *ProviderData) compileLoginParams(paramConfig []options.LoginURLParamete
 			}
 		}
 	}
+
+	// Add default allow-list for scope and resource if not already provided.
+	// This makes for a better out-of-the-box experience as these are common
+	// things to want to override.
+	anythingRegex := regexp.MustCompile("^.*$")
+	for _, name := range []string{"scope", "resource"} {
+		if !p.seenParameter(name) {
+			p.loginURLParameterOverrides[name] = anythingRegex
+		}
+	}
+
 	return errs
 }
 

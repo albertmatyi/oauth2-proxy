@@ -38,17 +38,64 @@ func makeLoginURL(p *ProviderData, redirectURI, state string, extraParams url.Va
 	a := *p.LoginURL
 	params, _ := url.ParseQuery(a.RawQuery)
 	params.Set("redirect_uri", redirectURI)
-	params.Add("scope", p.Scope)
 	params.Set("client_id", p.ClientID)
 	params.Set("response_type", "code")
 	params.Add("state", state)
+
+	scopes := splitSpaceSeparated(p.Scope)
+	var resources []string
+	if p.ProtectedResource != nil && p.ProtectedResource.String() != "" {
+		resources = append(resources, p.ProtectedResource.String())
+	}
+
 	for n, p := range extraParams {
 		for _, v := range p {
-			params.Add(n, v)
+			switch n {
+			case "scope":
+				scopes = append(scopes, splitSpaceSeparated(v)...)
+			case "resource":
+				resources = append(resources, v)
+			default:
+				params.Add(n, v)
+			}
 		}
 	}
+
+	if len(scopes) > 0 {
+		params.Set("scope", joinSpaceSeparated(uniqueStrings(scopes)))
+	}
+	for _, r := range uniqueStrings(resources) {
+		params.Add("resource", r)
+	}
+
 	a.RawQuery = params.Encode()
 	return a
+}
+
+func splitSpaceSeparated(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return strings.Fields(s)
+}
+
+func joinSpaceSeparated(s []string) string {
+	return strings.Join(s, " ")
+}
+
+func uniqueStrings(s []string) []string {
+	if len(s) == 0 {
+		return nil
+	}
+	u := make([]string, 0, len(s))
+	m := make(map[string]struct{})
+	for _, v := range s {
+		if _, ok := m[v]; !ok {
+			m[v] = struct{}{}
+			u = append(u, v)
+		}
+	}
+	return u
 }
 
 // getIDToken extracts an IDToken stored in the `Extra` fields of an
